@@ -1,5 +1,5 @@
 const User = require("../model/userModel");
-const bcrypt = require("bcryptjs");
+const bcrypt = require("bcryptjs"); // Keep bcrypt if used elsewhere, or just rely on social auth for these users
 
 module.exports.register = async (req, res) => {
   try {
@@ -95,6 +95,45 @@ module.exports.logout = async (req, res) => {
     }
     // Optional: Clear session storage if using sessions
     return res.status(200).json({ msg: "Logged out successfully" });
+  } catch (ex) {
+    return res.status(500).json({ msg: "Internal Server Error" });
+  }
+}
+
+
+module.exports.socialLogin = async (req, res) => {
+  try {
+    const { email, username, avatarImage } = req.body;
+
+    // Check if user exists
+    let user = await User.findOne({ email });
+
+    if (!user) {
+      // Create new user if not exists
+      // Generate a random password since they use social login
+      const randomPassword = Math.random().toString(36).slice(-8);
+      const hashedPassword = await bcrypt.hash(randomPassword, 10);
+
+
+      // Generate unique username
+      let newUsername = username || email.split("@")[0];
+      const checkUsername = await User.findOne({ username: newUsername });
+      if (checkUsername) {
+        newUsername += Math.floor(Math.random() * 10000);
+      }
+
+      user = await User.create({
+        email,
+        username: newUsername,
+        password: hashedPassword,
+        isAvatarImageSet: true,
+        avatarImage: avatarImage || "",
+      });
+    }
+
+    const userObject = user.toObject();
+    delete userObject.password;
+    return res.status(200).json({ status: true, user: userObject });
   } catch (ex) {
     return res.status(500).json({ msg: "Internal Server Error" });
   }

@@ -37,24 +37,38 @@ const server = app.listen(process.env.PORT, () => {
   console.log(`Server Started on Port ${process.env.PORT}`);
 });
 
-const io = socket(server,{
-  cors:{
-    origin:"https://box-chat.netlify.app",
+const io = socket(server, {
+  cors: {
+    origin: process.env.CLIENT_URL ? [process.env.CLIENT_URL] : ["http://localhost:3000", "https://box-chat.netlify.app"],
     credentials: true,
   }
 })
 
 global.onlineUsers = new Map();
 
-io.on("connection",(socket)=>{
+io.on("connection", (socket) => {
   global.chatSocket = socket;
-  socket.on("add-user",(userId)=>{
-    onlineUsers.set(userId,socket.id);
+  socket.on("add-user", (userId) => {
+    onlineUsers.set(userId, socket.id);
   });
-  socket.on("send-msg",(data)=>{
+  socket.on("send-msg", (data) => {
     const sendUserSocket = onlineUsers.get(data.to);
-    if(sendUserSocket){
-      socket.to(sendUserSocket).emit("msg-recieved",data.msg);
+    if (sendUserSocket) {
+      socket.to(sendUserSocket).emit("msg-recieved", data.msg);
     }
-  })
+  });
+
+  socket.on("typing", (data) => {
+    const sendUserSocket = onlineUsers.get(data.to);
+    if (sendUserSocket) {
+      socket.to(sendUserSocket).emit("typing", data.from);
+    }
+  });
+
+  socket.on("stop-typing", (data) => {
+    const sendUserSocket = onlineUsers.get(data.to);
+    if (sendUserSocket) {
+      socket.to(sendUserSocket).emit("stop-typing", data.from);
+    }
+  });
 })
